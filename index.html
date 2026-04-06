@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Wiki</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0f1117;--surface:#16192a;--surface2:#1e2236;--border:#252840;
+  --accent:#6c63ff;--accent-dim:rgba(108,99,255,.18);
+  --text:#e2e8f0;--muted:#8892a4;--dim:#4a5268;
+  --danger:#e05252;--success:#4caf7d;--tag-bg:#1a2235;--tag-text:#7ab3e0;
+  --scrollbar:#252840;
+}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:3px;}
+button{cursor:pointer;font-family:inherit;}
+input,select,textarea{font-family:inherit;}
+
+/* Layout */
+#app{display:flex;flex:1;overflow:hidden;}
+#sidebar{width:240px;min-width:240px;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--border);overflow:hidden;}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Sidebar header */
+#sb-header{padding:14px 12px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+#sb-logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+#sb-title{font-weight:600;font-size:15px;flex:1;}
+.icon-btn{background:transparent;border:none;color:var(--dim);font-size:16px;padding:2px 4px;border-radius:4px;display:flex;align-items:center;}
+.icon-btn:hover{color:var(--muted);background:var(--surface2);}
+
+/* Search */
+#sb-search{padding:8px 10px 6px;}
+#sb-search input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:13px;outline:none;}
+#sb-search input:focus{border-color:var(--accent);}
+
+/* New buttons */
+#sb-actions{display:flex;gap:6px;padding:0 10px 8px;}
+#sb-actions button{flex:1;border-radius:6px;padding:6px 0;font-size:12px;font-weight:500;}
+#btn-new-page{background:var(--accent);color:#fff;border:none;}
+#btn-new-page:hover{opacity:.88;}
+#btn-new-folder{background:transparent;color:var(--muted);border:1px solid var(--border);}
+#btn-new-folder:hover{background:var(--surface2);}
+
+/* New folder form */
+#new-folder-form{padding:0 10px 8px;display:none;flex-direction:column;gap:6px;}
+#new-folder-form input,#new-folder-form select{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;outline:none;}
+#new-folder-form input:focus{border-color:var(--accent);}
+#new-folder-form .color-row{display:flex;gap:6px;flex-wrap:wrap;}
+.color-swatch{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;flex-shrink:0;}
+.color-swatch.selected{border-color:#fff;}
+#new-folder-form button{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:5px;font-size:12px;}
+
+/* Tree */
+#tree{flex:1;overflow-y:auto;padding:0 6px;}
+.tree-section-label{padding:8px 8px 3px;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px;}
+.folder-row{display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:6px;cursor:pointer;user-select:none;position:relative;}
+.folder-row:hover{background:var(--surface2);}
+.folder-row.active{background:var(--accent-dim);}
+.folder-arrow{font-size:9px;color:var(--dim);width:12px;text-align:center;flex-shrink:0;}
+.folder-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.folder-name{flex:1;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.folder-count{font-size:10px;color:var(--dim);}
+.folder-actions{display:none;gap:2px;}
+.folder-row:hover .folder-actions{display:flex;}
+.folder-act-btn{background:transparent;border:none;color:var(--dim);font-size:12px;padding:1px 3px;border-radius:3px;}
+.folder-act-btn:hover{color:var(--muted);}
+.folder-children{display:none;}
+.folder-children.open{display:block;}
+.page-row{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:6px;cursor:pointer;position:relative;}
+.page-row:hover{background:var(--surface2);}
+.page-row.active{background:var(--accent-dim);color:#fff;}
+.page-icon{font-size:11px;flex-shrink:0;}
+.page-name{flex:1;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.page-row.active .page-name{color:#fff;}
+.page-del{display:none;background:transparent;border:none;color:var(--danger);font-size:12px;padding:1px 3px;border-radius:3px;}
+.page-row:hover .page-del{display:block;}
+.page-row.active .page-del{display:block;}
+
+/* Tags */
+#tags-area{padding:4px 8px 8px;display:flex;flex-wrap:wrap;gap:4px;}
+.tag-pill{background:var(--tag-bg);color:var(--tag-text);border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;}
+.tag-pill.active{background:var(--accent);color:#fff;}
+
+/* Sidebar footer */
+#sb-footer{padding:8px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--dim);}
+
+/* Topbar */
+#topbar{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--surface);min-height:56px;}
+#topbar-title-wrap{flex:1;min-width:0;}
+#page-title-view{font-size:18px;font-weight:600;}
+#page-title-edit{background:transparent;border:none;outline:none;font-size:18px;font-weight:600;color:var(--text);width:100%;}
+#page-meta{margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.meta-tag{background:var(--tag-bg);color:var(--tag-text);border-radius:4px;padding:1px 7px;font-size:11px;}
+#page-date{font-size:11px;color:var(--dim);}
+#topbar-btns{display:flex;gap:8px;flex-shrink:0;}
+.tb-btn{border-radius:6px;padding:6px 14px;font-size:13px;}
+#btn-edit{background:transparent;color:var(--muted);border:1px solid var(--border);}
+#btn-edit:hover{background:var(--surface2);}
+#btn-save{background:var(--accent);color:#fff;border:none;font-weight:500;}
+#btn-save:hover{opacity:.88;}
+#btn-cancel{background:transparent;color:var(--muted);border:1px solid var(--border);}
+#btn-cancel:hover{background:var(--surface2);}
+#btn-delete-page{background:transparent;color:var(--danger);border:1px solid rgba(224,82,82,.3);border-radius:6px;padding:6px 10px;font-size:13px;}
+#btn-delete-page:hover{background:rgba(224,82,82,.08);}
+
+/* Tags edit bar */
+#tags-edit-bar{padding:6px 20px;border-bottom:1px solid var(--border);background:var(--surface);display:none;align-items:center;gap:10px;}
+#tags-edit-bar input{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:12px;outline:none;width:260px;}
+#tags-edit-bar input:focus{border-color:var(--accent);}
+#tags-edit-bar span{font-size:11px;color:var(--dim);}
+
+/* Toolbar */
+#editor-toolbar{display:none;flex-wrap:wrap;gap:2px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--surface);align-items:center;}
+.tb{background:transparent;border:none;color:var(--muted);border-radius:4px;padding:3px 8px;font-size:13px;font-weight:500;}
+.tb:hover{background:var(--surface2);color:var(--text);}
+.tb.active{background:var(--accent);color:#fff;}
+.tb-sep{width:1px;height:16px;background:var(--border);margin:0 3px;}
+
+/* Editor / Viewer */
+#editor-wrap{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+#editor{flex:1;overflow-y:auto;padding:24px 32px;outline:none;line-height:1.8;font-size:15px;caret-color:var(--accent);}
+#viewer{flex:1;overflow-y:auto;padding:24px 32px;line-height:1.8;font-size:15px;}
+#editor h1,#viewer h1{font-size:26px;font-weight:600;margin:0 0 12px;}
+#editor h2,#viewer h2{font-size:20px;font-weight:600;margin:16px 0 8px;}
+#editor h3,#viewer h3{font-size:16px;font-weight:600;margin:12px 0 6px;}
+#editor p,#viewer p{margin:0 0 10px;}
+#editor ul,#editor ol,#viewer ul,#viewer ol{padding-left:22px;margin:0 0 10px;}
+#editor li,#viewer li{margin-bottom:4px;}
+#editor pre,#viewer pre{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;font-family:monospace;font-size:13px;overflow-x:auto;margin:0 0 10px;}
+#editor a,#viewer a{color:var(--accent);}
+.wiki-link{color:var(--accent);text-decoration:underline;cursor:pointer;}
+.wiki-link-broken{color:var(--danger);border-bottom:1px dashed var(--danger);}
+
+/* Empty state */
+#empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted);}
+#empty-state .big-icon{font-size:48px;}
+#empty-state p{font-size:16px;}
+#empty-state button{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:14px;font-weight:500;}
+
+/* Modal */
+#modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center;}
+#modal-overlay.open{display:flex;}
+#modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:340px;max-width:90vw;}
+#modal h3{font-size:15px;font-weight:600;margin-bottom:12px;}
+#modal p{font-size:13px;color:var(--muted);margin-bottom:20px;}
+#modal-btns{display:flex;gap:10px;justify-content:flex-end;}
+#modal-btns button{border-radius:6px;padding:7px 18px;font-size:13px;}
+#modal-cancel{background:transparent;border:1px solid var(--border);color:var(--muted);}
+#modal-confirm{background:var(--danger);border:none;color:#fff;font-weight:500;}
+
+/* Folder colour editor */
+#folder-color-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center;}
+#folder-color-modal.open{display:flex;}
+#fcm-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:300px;}
+#fcm-box h3{font-size:15px;font-weight:600;margin-bottom:8px;}
+#fcm-name{margin-bottom:12px;}
+#fcm-name input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:13px;outline:none;}
+#fcm-name input:focus{border-color:var(--accent);}
+.fcm-label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px;}
+#fcm-colors{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+#fcm-btns{display:flex;gap:8px;justify-content:flex-end;}
+#fcm-btns button{border-radius:6px;padding:6px 16px;font-size:13px;}
+#fcm-cancel{background:transparent;border:1px solid var(--border);color:var(--muted);}
+#fcm-save{background:var(--accent);border:none;color:#fff;font-weight:500;}
+#fcm-delete{background:transparent;border:1px solid rgba(224,82,82,.3);color:var(--danger);}
+#fcm-delete:hover{background:rgba(224,82,82,.08);}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sb-header">
+      <div id="sb-logo">📖</div>
+      <span id="sb-title">My Wiki</span>
+      <button class="icon-btn" title="Export wiki" onclick="exportWiki()">⬇</button>
+      <button class="icon-btn" title="Import wiki" onclick="document.getElementById('import-input').click()">⬆</button>
+      <input id="import-input" type="file" accept=".json" style="display:none" onchange="importWiki(event)">
+    </div>
+    <div id="sb-search"><input type="text" placeholder="Search pages…" oninput="onSearch(this.value)" id="search-input"></div>
+    <div id="sb-actions">
+      <button id="btn-new-page" onclick="newPage()">+ Page</button>
+      <button id="btn-new-folder" onclick="toggleNewFolder()">+ Folder</button>
+    </div>
+    <div id="new-folder-form">
+      <input id="nf-name" placeholder="Folder name" onkeydown="if(event.key==='Enter')createFolder()">
+      <select id="nf-parent"><option value="">Top level</option></select>
+      <div class="fcm-label">Colour</div>
+      <div class="color-row" id="nf-colors"></div>
+      <button onclick="createFolder()">Create Folder</button>
+    </div>
+    <div id="tree"></div>
+    <div id="sb-footer" id="sb-footer">0 pages · 0 folders</div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div id="topbar" style="display:none">
+      <div id="topbar-title-wrap">
+        <div id="page-title-view"></div>
+        <input id="page-title-edit" style="display:none" placeholder="Page title">
+        <div id="page-meta"></div>
+      </div>
+      <div id="topbar-btns">
+        <button id="btn-delete-page" onclick="confirmDeletePage()">Delete</button>
+        <button id="btn-edit" class="tb-btn" onclick="startEdit()">Edit</button>
+        <button id="btn-save" class="tb-btn" style="display:none" onclick="savePage()">Save</button>
+        <button id="btn-cancel" class="tb-btn" style="display:none" onclick="cancelEdit()">Cancel</button>
+      </div>
+    </div>
+    <div id="tags-edit-bar">
+      <input id="tags-input" placeholder="Tags: comma, separated">
+      <span>Use [[Page Name]] to link pages</span>
+    </div>
+    <div id="editor-toolbar">
+      <button class="tb" id="tb-bold" onmousedown="e(event,'bold')" title="Bold">B</button>
+      <button class="tb" id="tb-italic" onmousedown="e(event,'italic')" title="Italic"><i>I</i></button>
+      <button class="tb" id="tb-underline" onmousedown="e(event,'underline')" title="Underline"><u>U</u></button>
+      <button class="tb" id="tb-strike" onmousedown="e(event,'strikeThrough')" title="Strike">S̶</button>
+      <div class="tb-sep"></div>
+      <button class="tb" onmousedown="e(event,'formatBlock','h1')">H1</button>
+      <button class="tb" onmousedown="e(event,'formatBlock','h2')">H2</button>
+      <button class="tb" onmousedown="e(event,'formatBlock','h3')">H3</button>
+      <div class="tb-sep"></div>
+      <button class="tb" onmousedown="e(event,'insertUnorderedList')">• List</button>
+      <button class="tb" onmousedown="e(event,'insertOrderedList')">1. List</button>
+      <div class="tb-sep"></div>
+      <button class="tb" onmousedown="insertLink(event)">🔗</button>
+      <button class="tb" onmousedown="e(event,'formatBlock','pre')">&lt;/&gt;</button>
+      <button class="tb" onmousedown="e(event,'removeFormat')" style="font-size:11px">Clear</button>
+    </div>
+    <div id="editor-wrap">
+      <div id="editor" contenteditable="false" style="display:none" oninput="onEditorInput()" onkeyup="updateToolbar()" onmouseup="updateToolbar()"></div>
+      <div id="viewer" style="display:none"></div>
+      <div id="empty-state">
+        <div class="big-icon">📖</div>
+        <p>Select a page or create a new one</p>
+        <button onclick="newPage()">+ Create Page</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-msg">Are you sure?</p>
+    <div id="modal-btns">
+      <button id="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button id="modal-confirm" onclick="modalCallback && modalCallback()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Folder Colour Modal -->
+<div id="folder-color-modal">
+  <div id="fcm-box">
+    <h3>Edit Folder</h3>
+    <div id="fcm-name"><input id="fcm-name-input" placeholder="Folder name"></div>
+    <div class="fcm-label">Colour</div>
+    <div id="fcm-colors"></div>
+    <div id="fcm-btns">
+      <button id="fcm-delete" onclick="confirmDeleteFolder()">Delete</button>
+      <button id="fcm-cancel" onclick="closeFcm()">Cancel</button>
+      <button id="fcm-save" onclick="saveFolderEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const FOLDER_COLORS = [
+  {name:"purple",hex:"#7c6fe0"},{name:"blue",hex:"#4a90d9"},{name:"teal",hex:"#2abf8a"},
+  {name:"green",hex:"#5cb85c"},{name:"yellow",hex:"#e0b84a"},{name:"orange",hex:"#e07a4a"},
+  {name:"red",hex:"#e05252"},{name:"pink",hex:"#d966a0"},{name:"gray",hex:"#6b7280"},
+  {name:"white",hex:"#c0c8d8"}
+];
+
+let data = {
+  folders:[
+    {id:"f1",name:"Getting Started",parentId:null,color:"#7c6fe0"},
+    {id:"f2",name:"Projects",parentId:null,color:"#4a90d9"},
+    {id:"f3",name:"Notes",parentId:null,color:"#2abf8a"}
+  ],
+  pages:[
+    {id:"p1",title:"Welcome to your Wiki",folderId:"f1",tags:["meta"],
+     content:'<h1>Welcome to your Personal Wiki</h1><p>This is your private knowledge base. Create pages, organise them in folders, tag them for easy filtering, and link between pages using <strong>[[Page Title]]</strong> syntax.</p><h2>Quick tips</h2><ul><li>Use the sidebar to navigate folders and tags</li><li>Click the + button to create pages or folders</li><li>Use the search bar to find anything instantly</li><li>Export your wiki anytime to back it up</li></ul>',
+     updatedAt:new Date().toISOString()}
+  ]
+};
+
+let activePageId = null;
+let editing = false;
+let searchQ = "";
+let activeTag = null;
+let expandedFolders = {f1:true,f2:true,f3:true};
+let modalCallback = null;
+let fcmFolderId = null;
+let fcmSelectedColor = "#7c6fe0";
+let nfSelectedColor = "#7c6fe0";
+
+function genId(){return Math.random().toString(36).slice(2,9);}
+function fmtDate(iso){if(!iso)return"";return new Date(iso).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});}
+
+// ── RENDER ─────────────────────────────────────────────────────────────────
+function render(){
+  renderTree();
+  renderMain();
+  renderFooter();
+}
+
+function filteredPages(){
+  return data.pages.filter(p=>{
+    const q=searchQ.toLowerCase();
+    const ms=!searchQ||p.title.toLowerCase().includes(q)||(p.content||"").replace(/<[^>]+>/g,"").toLowerCase().includes(q);
+    const mt=!activeTag||(p.tags||[]).includes(activeTag);
+    return ms&&mt;
+  });
+}
+
+function renderTree(){
+  const tree=document.getElementById("tree");
+  const fp=filteredPages();
+  let html="";
+
+  // Folders
+  html+=`<div class="tree-section-label">Folders</div>`;
+  html+=renderFolderLevel(null,fp,0);
+
+  // Tags
+  const allTags=[...new Set(data.pages.flatMap(p=>p.tags||[]))];
+  if(allTags.length){
+    html+=`<div class="tree-section-label" style="margin-top:8px">Tags</div>`;
+    html+=`<div id="tags-area">`;
+    allTags.forEach(t=>{
+      html+=`<span class="tag-pill${activeTag===t?" active":""}" onclick="toggleTag('${t}')">#${t}</span>`;
+    });
+    html+=`</div>`;
+  }
+
+  // Search results (when searching show flat list)
+  if(searchQ||activeTag){
+    html+=`<div class="tree-section-label" style="margin-top:8px">Results (${fp.length})</div>`;
+    fp.forEach(p=>{
+      html+=pageRowHtml(p,"8px");
+    });
+  }
+
+  tree.innerHTML=html;
+}
+
+function renderFolderLevel(parentId,fp,depth){
+  let html="";
+  const folders=data.folders.filter(f=>f.parentId===parentId);
+  folders.forEach(f=>{
+    const isOpen=!!expandedFolders[f.id];
+    const isActive=false;
+    const pagesInFolder=data.pages.filter(p=>p.folderId===f.id);
+    const color=f.color||"#7c6fe0";
+    html+=`<div>`;
+    html+=`<div class="folder-row" onclick="toggleFolder('${f.id}')" data-fid="${f.id}">
+      <span class="folder-arrow">${isOpen?"▼":"▶"}</span>
+      <span class="folder-dot" style="background:${color}"></span>
+      <span class="folder-name">${esc(f.name)}</span>
+      <span class="folder-count">${pagesInFolder.length}</span>
+      <span class="folder-actions">
+        <button class="folder-act-btn" onclick="event.stopPropagation();newPage('${f.id}')" title="New page">+</button>
+        <button class="folder-act-btn" onclick="event.stopPropagation();openFcm('${f.id}')" title="Edit folder">✎</button>
+      </span>
+    </div>`;
+    html+=`<div class="folder-children${isOpen?" open":""}" id="fc-${f.id}">`;
+    if(!searchQ&&!activeTag){
+      pagesInFolder.forEach(p=>{
+        html+=pageRowHtml(p,`${8+depth*12}px`);
+      });
+    }
+    html+=renderFolderLevel(f.id,fp,depth+1);
+    html+=`</div></div>`;
+  });
+  return html;
+}
+
+function pageRowHtml(p,indent){
+  const isAct=p.id===activePageId;
+  return `<div class="page-row${isAct?" active":""}" onclick="openPage('${p.id}')" style="padding-left:${indent||"20px"}">
+    <span class="page-icon">📄</span>
+    <span class="page-name">${esc(p.title)}</span>
+    <button class="page-del" onclick="event.stopPropagation();confirmDeletePage('${p.id}')" title="Delete page">✕</button>
+  </div>`;
+}
+
+function renderMain(){
+  const page=data.pages.find(p=>p.id===activePageId);
+  const topbar=document.getElementById("topbar");
+  const empty=document.getElementById("empty-state");
+  const editorEl=document.getElementById("editor");
+  const viewerEl=document.getElementById("viewer");
+  const toolbar=document.getElementById("editor-toolbar");
+  const tagsBar=document.getElementById("tags-edit-bar");
+
+  if(!page){
+    topbar.style.display="none";
+    empty.style.display="flex";
+    editorEl.style.display="none";
+    viewerEl.style.display="none";
+    toolbar.style.display="none";
+    tagsBar.style.display="none";
+    return;
+  }
+
+  empty.style.display="none";
+  topbar.style.display="flex";
+
+  if(editing){
+    document.getElementById("page-title-view").style.display="none";
+    document.getElementById("page-title-edit").style.display="block";
+    document.getElementById("page-title-edit").value=page.title;
+    document.getElementById("btn-edit").style.display="none";
+    document.getElementById("btn-delete-page").style.display="none";
+    document.getElementById("btn-save").style.display="block";
+    document.getElementById("btn-cancel").style.display="block";
+    tagsBar.style.display="flex";
+    document.getElementById("tags-input").value=(page.tags||[]).join(", ");
+    toolbar.style.display="flex";
+    editorEl.style.display="block";
+    viewerEl.style.display="none";
+    editorEl.contentEditable="true";
+    if(editorEl.getAttribute("data-page")!==page.id){
+      editorEl.innerHTML=page.content||"";
+      editorEl.setAttribute("data-page",page.id);
+    }
+  } else {
+    document.getElementById("page-title-view").textContent=page.title;
+    document.getElementById("page-title-view").style.display="block";
+    document.getElementById("page-title-edit").style.display="none";
+    document.getElementById("btn-edit").style.display="block";
+    document.getElementById("btn-delete-page").style.display="block";
+    document.getElementById("btn-save").style.display="none";
+    document.getElementById("btn-cancel").style.display="none";
+    tagsBar.style.display="none";
+    toolbar.style.display="none";
+    editorEl.style.display="none";
+    editorEl.contentEditable="false";
+    viewerEl.style.display="block";
+    viewerEl.innerHTML=resolveWikiLinks(page.content||"<p style='color:var(--dim)'>This page is empty. Click Edit to start writing.</p>");
+  }
+
+  // Meta
+  const meta=document.getElementById("page-meta");
+  let metaHtml=(page.tags||[]).map(t=>`<span class="meta-tag">#${t}</span>`).join("");
+  metaHtml+=`<span id="page-date">${fmtDate(page.updatedAt)}</span>`;
+  meta.innerHTML=metaHtml;
+}
+
+function renderFooter(){
+  document.getElementById("sb-footer").textContent=`${data.pages.length} pages · ${data.folders.length} folders`;
+}
+
+function resolveWikiLinks(html){
+  return html.replace(/\[\[(.+?)\]\]/g,(_,title)=>{
+    const pg=data.pages.find(p=>p.title.toLowerCase()===title.toLowerCase());
+    if(pg) return `<span class="wiki-link" onclick="openPage('${pg.id}')">${esc(title)}</span>`;
+    return `<span class="wiki-link-broken">${esc(title)}</span>`;
+  });
+}
+
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── ACTIONS ────────────────────────────────────────────────────────────────
+function openPage(id){
+  if(editing) cancelEdit();
+  activePageId=id;
+  render();
+}
+
+function toggleFolder(id){
+  expandedFolders[id]=!expandedFolders[id];
+  render();
+}
+
+function toggleTag(tag){
+  activeTag=activeTag===tag?null:tag;
+  render();
+}
+
+function onSearch(v){
+  searchQ=v;
+  render();
+}
+
+function newPage(folderId=null){
+  const id=genId();
+  const pg={id,title:"New Page",folderId:folderId||data.folders[0]?.id||null,
+    tags:[],content:"<p>Start writing…</p>",updatedAt:new Date().toISOString()};
+  data.pages.push(pg);
+  activePageId=id;
+  editing=true;
+  const editorEl=document.getElementById("editor");
+  editorEl.removeAttribute("data-page");
+  render();
+}
+
+function startEdit(){
+  editing=true;
+  const editorEl=document.getElementById("editor");
+  editorEl.removeAttribute("data-page");
+  render();
+}
+
+function savePage(){
+  const page=data.pages.find(p=>p.id===activePageId);
+  if(!page) return;
+  const title=document.getElementById("page-title-edit").value.trim()||page.title;
+  const content=document.getElementById("editor").innerHTML;
+  const tags=document.getElementById("tags-input").value.split(",").map(t=>t.trim()).filter(Boolean);
+  Object.assign(page,{title,content,tags,updatedAt:new Date().toISOString()});
+  editing=false;
+  render();
+}
+
+function cancelEdit(){
+  editing=false;
+  render();
+}
+
+function onEditorInput(){}
+function updateToolbar(){
+  ["bold","italic","underline","strikeThrough"].forEach(cmd=>{
+    const el=document.getElementById("tb-"+cmd.toLowerCase().replace("strikethrough","strike"));
+    if(el) el.classList.toggle("active",document.queryCommandState(cmd));
+  });
+}
+
+function e(ev,cmd,val=null){
+  ev.preventDefault();
+  if(val) document.execCommand(cmd,false,val);
+  else document.execCommand(cmd,false,null);
+  document.getElementById("editor").focus();
+  updateToolbar();
+}
+
+function insertLink(ev){
+  ev.preventDefault();
+  const url=prompt("Enter URL:");
+  if(url){document.execCommand("createLink",false,url);document.getElementById("editor").focus();}
+}
+
+// ── DELETE PAGE ────────────────────────────────────────────────────────────
+function confirmDeletePage(id){
+  const pid=id||activePageId;
+  if(!pid) return;
+  const page=data.pages.find(p=>p.id===pid);
+  openModal(`Delete "${page?.title}"?`,"This cannot be undone.",()=>{
+    deletePage(pid);
+  });
+}
+
+function deletePage(id){
+  data.pages=data.pages.filter(p=>p.id!==id);
+  if(activePageId===id) activePageId=data.pages[0]?.id||null;
+  editing=false;
+  closeModal();
+  render();
+}
+
+// ── FOLDER MODAL ───────────────────────────────────────────────────────────
+function openFcm(fid){
+  fcmFolderId=fid;
+  const f=data.folders.find(x=>x.id===fid);
+  if(!f) return;
+  fcmSelectedColor=f.color||"#7c6fe0";
+  document.getElementById("fcm-name-input").value=f.name;
+  renderColorPicker("fcm-colors",fcmSelectedColor,(c)=>{fcmSelectedColor=c;});
+  document.getElementById("folder-color-modal").classList.add("open");
+}
+
+function closeFcm(){
+  document.getElementById("folder-color-modal").classList.remove("open");
+  fcmFolderId=null;
+}
+
+function saveFolderEdit(){
+  const f=data.folders.find(x=>x.id===fcmFolderId);
+  if(!f){closeFcm();return;}
+  f.name=document.getElementById("fcm-name-input").value.trim()||f.name;
+  f.color=fcmSelectedColor;
+  closeFcm();
+  render();
+}
+
+function confirmDeleteFolder(){
+  const f=data.folders.find(x=>x.id===fcmFolderId);
+  openModal(`Delete folder "${f?.name}"?`,"Pages inside will become unorganised. This cannot be undone.",()=>{
+    deleteFolder(fcmFolderId);
+    closeFcm();
+    closeModal();
+  });
+}
+
+function deleteFolder(fid){
+  // Orphan pages
+  data.pages.forEach(p=>{if(p.folderId===fid)p.folderId=null;});
+  // Reparent child folders
+  data.folders.filter(f=>f.parentId===fid).forEach(f=>f.parentId=null);
+  data.folders=data.folders.filter(f=>f.id!==fid);
+  render();
+}
+
+// ── NEW FOLDER ─────────────────────────────────────────────────────────────
+function toggleNewFolder(){
+  const form=document.getElementById("new-folder-form");
+  const shown=form.style.display==="flex";
+  form.style.display=shown?"none":"flex";
+  if(!shown){
+    nfSelectedColor="#7c6fe0";
+    document.getElementById("nf-name").value="";
+    // Populate parent select
+    const sel=document.getElementById("nf-parent");
+    sel.innerHTML=`<option value="">Top level</option>`;
+    data.folders.forEach(f=>{sel.innerHTML+=`<option value="${f.id}">${esc(f.name)}</option>`;});
+    renderColorPicker("nf-colors",nfSelectedColor,(c)=>{nfSelectedColor=c;});
+  }
+}
+
+function createFolder(){
+  const name=document.getElementById("nf-name").value.trim();
+  if(!name) return;
+  const parent=document.getElementById("nf-parent").value||null;
+  const id=genId();
+  data.folders.push({id,name,parentId:parent,color:nfSelectedColor});
+  expandedFolders[id]=true;
+  document.getElementById("new-folder-form").style.display="none";
+  render();
+}
+
+function renderColorPicker(containerId,selected,onSelect){
+  const el=document.getElementById(containerId);
+  el.innerHTML=FOLDER_COLORS.map(c=>`
+    <div class="color-swatch${c.hex===selected?" selected":""}" style="background:${c.hex}" title="${c.name}"
+      onclick="this.parentNode.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));this.classList.add('selected');(${onSelect.toString()})('${c.hex}')">
+    </div>`).join("");
+}
+
+// ── MODAL ──────────────────────────────────────────────────────────────────
+function openModal(title,msg,cb){
+  modalCallback=cb;
+  document.getElementById("modal-title").textContent=title;
+  document.getElementById("modal-msg").textContent=msg;
+  document.getElementById("modal-overlay").classList.add("open");
+}
+function closeModal(){
+  document.getElementById("modal-overlay").classList.remove("open");
+  modalCallback=null;
+}
+
+// ── EXPORT / IMPORT ────────────────────────────────────────────────────────
+function exportWiki(){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`wiki-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importWiki(ev){
+  const file=ev.target.files[0];
+  if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const parsed=JSON.parse(e.target.result);
+      if(parsed.pages&&parsed.folders){
+        data=parsed;
+        activePageId=parsed.pages[0]?.id||null;
+        editing=false;
+        expandedFolders={};
+        parsed.folders.forEach(f=>{expandedFolders[f.id]=true;});
+        render();
+        alert("Wiki imported!");
+      } else alert("Invalid wiki file.");
+    } catch{alert("Could not parse file.");}
+  };
+  r.readAsText(file);
+  ev.target.value="";
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+activePageId="p1";
+render();
+</script>
+</body>
+</html>
